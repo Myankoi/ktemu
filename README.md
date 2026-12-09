@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./frontend/public/mascots/temu-happy.svg" alt="Temu Mascot" width="108" height="108" />
+  <img src="./frontend/public/mascots/temu-detective.svg" alt="Temu Mascot" width="108" height="108" />
 
   <h1>ktemu</h1>
 
