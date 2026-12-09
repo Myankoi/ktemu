@@ -42,6 +42,15 @@ func main() {
 	authMW := appmw.NewAuthMiddleware(authService, cfg.SessionCookieName)
 	authHandler := handler.NewAuthHandler(authService, cfg.SessionCookieName, cfg.AppEnv == "production")
 
+	imagePipeline, err := service.NewImagePipeline(cfg.StoragePrivateDir, cfg.StoragePublicDir, cfg.MaxUploadMB)
+	if err != nil {
+		log.Fatalf("storage init failed: %v", err)
+	}
+	embedClient := service.NewEmbedClient(cfg.EmbedServiceURL, cfg.EmbedDim)
+	itemRepo := repository.NewItemRepository(pool)
+	itemService := service.NewItemService(itemRepo, imagePipeline, embedClient)
+	itemHandler := handler.NewItemHandler(itemService, cfg.MaxUploadMB)
+	
 	e := echo.New()
 	e.HideBanner = true
 	e.HTTPErrorHandler = handler.HTTPErrorHandler
@@ -88,6 +97,22 @@ func main() {
 	authGroup.POST("/logout", authHandler.Logout, authMW.RequireAuth)
 	authGroup.GET("/me", authHandler.Me, authMW.RequireAuth)
 	authGroup.PATCH("/me/mood", authHandler.UpdateMood, authMW.RequireAuth)
+
+	publicUploads := e.Group("/uploads/public")
+	publicUploads.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			c.Response().Header().Set("Cache-Control", "public, max-age=86400")
+			return next(c)
+		}
+	})
+	publicUploads.Static("", cfg.StoragePublicDir)
+
+	itemCreateRateLimit := appmw.NewIPRateLimiter(appCtx, 5, 5)
+	itemsGroup := e.Group("/api/items")
+	itemsGroup.POST("", itemHandler.Create, authMW.RequireAuth, itemCreateRateLimit)
+	itemsGroup.GET("/me", itemHandler.ListMine, authMW.RequireAuth)
+	itemsGroup.PATCH("/:id/status", itemHandler.UpdateStatus, authMW.RequireAuth)
+	itemsGroup.GET("/:id/original-image", itemHandler.OriginalImage, authMW.RequireAuth)
 
 	go func() {
 		addr := ":" + cfg.APIPort

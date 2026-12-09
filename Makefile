@@ -29,7 +29,7 @@ migrate-status:
 	$(GOOSE_BIN) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status
 
 api:
-	cd backend && go run ./cmd/api
+	STORAGE_PRIVATE_DIR="$(CURDIR)/storage/private" STORAGE_PUBLIC_DIR="$(CURDIR)/storage/public_blur" sh -c 'cd backend && go run ./cmd/api'
 
 web:
 	cd frontend && npm run dev
