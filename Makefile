@@ -1,0 +1,35 @@
+include .env
+export
+
+GOOSE_BIN := $(shell go env GOPATH)/bin/goose
+MIGRATIONS_DIR := backend/migrations
+
+.PHONY: up down logs migrate migrate-rollback migrate-status migrate-create api web
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f
+
+migrate-create:
+	@test -n "$(name)" || (echo "Usage: make migrate-create name=your_migration_name" && exit 1)
+	$(GOOSE_BIN) -dir $(MIGRATIONS_DIR) create $(name) sql
+
+migrate:
+	$(GOOSE_BIN) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" up
+
+migrate-rollback:
+	$(GOOSE_BIN) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" down
+
+migrate-status:
+	$(GOOSE_BIN) -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status
+
+api:
+	cd backend && go run ./cmd/api
+
+web:
+	cd frontend && npm run dev

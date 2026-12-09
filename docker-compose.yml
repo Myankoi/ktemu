@@ -1,0 +1,43 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ktemu-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ktemu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ktemu_dev_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-ktemu_db}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ktemu} -d ${POSTGRES_DB:-ktemu_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  embed-service:
+    build:
+      context: ./embed-service
+      dockerfile: Dockerfile
+    container_name: ktemu-embed
+    restart: unless-stopped
+    environment:
+      EMBED_MODEL_NAME: ${EMBED_MODEL_NAME:-google/siglip2-base-patch16-224}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-2}
+      FASTEMBED_CACHE_PATH: /cache/fastembed
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - models_cache:/cache/fastembed
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  pgdata:
+  models_cache:

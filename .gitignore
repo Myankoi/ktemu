@@ -1,0 +1,39 @@
+# Local
+docs/
+skills/
+
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Uploaded images
+storage/private/*
+!storage/private/.gitkeep
+storage/public_blur/*
+!storage/public_blur/.gitkeep
+
+# Go
+backend/bin/
+backend/tmp/
+*.exe
+*.test
+*.out
+
+# Python / ONNX model cache
+embed-service/.venv/
+__pycache__/
+*.py[cod]
+.fastembed_cache/
+models_cache/
+
+# Node / Vite PWA
+frontend/node_modules/
+frontend/dist/
+frontend/dev-dist/
+
+# OS & Editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
