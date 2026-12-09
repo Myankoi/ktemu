@@ -1,10 +1,12 @@
-import { Check, Shield, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../components/ui/Button'
 import { TemuMood } from '../components/ui/TemuMood'
 import { useAuthMe, useLogout, useUpdateMood } from '../features/auth/hooks'
 import { MOOD_OPTIONS, type TemuMoodName } from '../features/auth/types'
+import { Check, ChevronRight, Package, Shield, X } from 'lucide-react'
+import { useMyItems } from '../features/items/hooks'
+import type { Item } from '../features/items/types'
 
 const QUICK_FALLBACK: TemuMoodName[] = [
   'happy',
@@ -14,8 +16,26 @@ const QUICK_FALLBACK: TemuMoodName[] = [
   'sleepy',
 ]
 
+function getStatusBadge(item: Item): { label: string; cls: string } {
+  if (item.status === 'returned') {
+    return { label: 'Selesai', cls: 'bg-jade-soft text-jade-ink' }
+  }
+  if (item.status === 'claimed') {
+    return { label: 'Diklaim', cls: 'bg-lost-soft text-lost-ink' }
+  }
+  if (item.status === 'archived') {
+    return { label: 'Diarsip', cls: 'bg-bg-fill text-label-secondary' }
+  }
+  if (item.type === 'lost') {
+    return { label: 'Hilang', cls: 'bg-lost-soft text-lost-ink' }
+  }
+  return { label: 'Aktif', cls: 'bg-jade-soft text-jade-ink' }
+}
+
 export function ProfilePage() {
   const { data: auth, isLoading } = useAuthMe()
+  const { data: myItemsData } = useMyItems(Boolean(auth))
+  const myItems = myItemsData?.items ?? []
   const updateMood = useUpdateMood()
   const logout = useLogout()
   const navigate = useNavigate()
@@ -242,25 +262,81 @@ export function ProfilePage() {
           <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-label-secondary">
             RIWAYAT LAPORAN
           </h2>
+          {myItems.length > 0 ? (
+            <span className="tabular-nums text-[12px] font-medium text-label-secondary">
+              {myItems.length} total
+            </span>
+          ) : null}
         </div>
 
-        <div className="rounded-card bg-bg-card px-5 py-6 text-center">
-          <h3
-            className="text-[16px] font-bold text-label-primary"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            Belum Ada Riwayat Laporan
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-label-secondary">
-            Laporan temuan atau kehilangan barang yang kamu buat akan muncul di
-            sini.
-          </p>
-          <div className="mt-4">
-            <Button variant="tinted" onClick={() => navigate('/report')}>
-              Buat Laporan Pertama
-            </Button>
+        {myItems.length === 0 ? (
+          <div className="rounded-card bg-bg-card px-5 py-6 text-center">
+            <h3
+              className="text-[16px] font-bold text-label-primary"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Belum Ada Riwayat Laporan
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-label-secondary">
+              Laporan temuan atau kehilangan barang yang kamu buat akan muncul
+              di sini.
+            </p>
+            <div className="mt-4">
+              <Button variant="tinted" onClick={() => navigate('/report')}>
+                Buat Laporan Pertama
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="overflow-hidden rounded-card bg-bg-card divide-y-[0.5px] divide-separator">
+            {myItems.map((item) => {
+              const badge = getStatusBadge(item)
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      item.type === 'lost'
+                        ? `/items/${item.id}/matches`
+                        : `/items/${item.id}`,
+                    )
+                  }
+                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-bg-fill"
+                >
+                  {item.image_public_url ? (
+                    <img
+                      src={item.image_public_url}
+                      alt={item.title}
+                      className="h-13 w-13 shrink-0 rounded-[12px] object-cover bg-bg-fill"
+                    />
+                  ) : (
+                    <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-[12px] bg-bg-fill text-label-tertiary">
+                      <Package className="h-5 w-5" />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-semibold text-label-primary">
+                      {item.title}
+                    </div>
+                    <div className="truncate text-[13px] text-label-secondary">
+                      {item.type === 'found' ? 'Temuan' : 'Hilang'},{' '}
+                      {item.location_label}
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${badge.cls}`}
+                  >
+                    {badge.label}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-label-tertiary" />
+                </button>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       <button
