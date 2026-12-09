@@ -11,9 +11,13 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
+	echomw "github.com/labstack/echo/v4/middleware"
 	"github.com/myankoi/ktemu/backend/internal/config"
 	"github.com/myankoi/ktemu/backend/internal/db"
+	"github.com/myankoi/ktemu/backend/internal/handler"
+	appmw "github.com/myankoi/ktemu/backend/internal/middleware"
+	"github.com/myankoi/ktemu/backend/internal/repository"
+	"github.com/myankoi/ktemu/backend/internal/service"
 )
 
 func main() {
@@ -23,25 +27,35 @@ func main() {
 		log.Fatalf("migration failed: %v", err)
 	}
 
-	ctx := context.Background()
-	pool, err := db.NewPool(ctx, cfg.DatabaseURL)
+	appCtx, appCancel := context.WithCancel(context.Background())
+	defer appCancel()
+
+	pool, err := db.NewPool(appCtx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("database connection failed: %v", err)
 	}
 	defer pool.Close()
 
+	authRepo := repository.NewAuthRepository(pool)
+	turnstile := service.NewTurnstileVerifier(cfg.TurnstileEnabled, cfg.TurnstileSecretKey)
+	authService := service.NewAuthService(authRepo, turnstile, time.Duration(cfg.SessionTTLHours)*time.Hour)
+	authMW := appmw.NewAuthMiddleware(authService, cfg.SessionCookieName)
+	authHandler := handler.NewAuthHandler(authService, cfg.SessionCookieName, cfg.AppEnv == "production")
+
 	e := echo.New()
 	e.HideBanner = true
+	e.HTTPErrorHandler = handler.HTTPErrorHandler
 
-	e.Use(middleware.Recover())
-	e.Use(middleware.Logger())
-	e.Use(middleware.Secure())
-	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+	e.Use(echomw.Recover())
+	e.Use(echomw.Logger())
+	e.Use(echomw.Secure())
+	e.Use(echomw.CORSWithConfig(echomw.CORSConfig{
 		AllowOrigins:     []string{cfg.CORSAllowedOrigin},
 		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.MethodDelete, http.MethodOptions},
 		AllowHeaders:     []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept},
 		AllowCredentials: true,
 	}))
+	e.Use(authMW.OptionalAuth)
 
 	httpClient := &http.Client{Timeout: 3 * time.Second}
 
@@ -60,14 +74,20 @@ func main() {
 			resp.Body.Close()
 		}
 
-		return c.JSON(http.StatusOK, map[string]any{
-			"data": map[string]any{
-				"service": "ktemu-api",
-				"db":      dbStatus,
-				"embed":   embedStatus,
-			},
+		return handler.OK(c, map[string]any{
+			"service": "ktemu-api",
+			"db":      dbStatus,
+			"embed":   embedStatus,
 		})
 	})
+
+	authRateLimit := appmw.NewIPRateLimiter(appCtx, 10, 10)
+	authGroup := e.Group("/api/auth")
+	authGroup.POST("/register", authHandler.Register, authRateLimit)
+	authGroup.POST("/login", authHandler.Login, authRateLimit)
+	authGroup.POST("/logout", authHandler.Logout, authMW.RequireAuth)
+	authGroup.GET("/me", authHandler.Me, authMW.RequireAuth)
+	authGroup.PATCH("/me/mood", authHandler.UpdateMood, authMW.RequireAuth)
 
 	go func() {
 		addr := ":" + cfg.APIPort
@@ -81,6 +101,7 @@ func main() {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
+	appCancel()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = e.Shutdown(shutdownCtx)
