@@ -38,6 +38,34 @@ type ItemQuestion struct {
 	SortOrder    int    `json:"sort_order"`
 }
 
+type ReporterPublic struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	AvatarMood string `json:"avatar_mood"`
+}
+
+type PublicItem struct {
+	Item
+	Reporter    ReporterPublic `json:"reporter"`
+	DistanceKm  *float64       `json:"distance_km,omitempty"`
+	VisualScore *float64       `json:"visual_score,omitempty"`
+	GeoScore    *float64       `json:"geo_score,omitempty"`
+	FinalScore  *float64       `json:"final_score,omitempty"`
+}
+
+type MyClaimSummary struct {
+	AttemptsUsed         int     `json:"attempts_used"`
+	LatestClaimID        *string `json:"latest_claim_id,omitempty"`
+	LatestClaimStatus    *string `json:"latest_claim_status,omitempty"`
+	CanViewOriginalImage bool    `json:"can_view_original_image"`
+}
+
+type ItemDetail struct {
+	PublicItem
+	IsOwner        bool            `json:"is_owner"`
+	MyClaimSummary *MyClaimSummary `json:"my_claim_summary,omitempty"`
+}
+
 var validCategories = map[string]string{
 	"dokumen_ktp":       "Dokumen & Identitas",
 	"dompet_kartu":      "Dompet & Kartu",

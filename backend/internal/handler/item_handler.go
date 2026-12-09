@@ -141,3 +141,122 @@ func (h *ItemHandler) OriginalImage(c echo.Context) error {
 	c.Response().Header().Set("Cache-Control", "private, no-store")
 	return c.File(filePath)
 }
+
+func parseOptionalGeo(latRaw, lngRaw string) (bool, float64, float64) {
+	latRaw = strings.TrimSpace(latRaw)
+	lngRaw = strings.TrimSpace(lngRaw)
+	if latRaw == "" || lngRaw == "" {
+		return false, 0, 0
+	}
+	lat, err1 := strconv.ParseFloat(latRaw, 64)
+	lng, err2 := strconv.ParseFloat(lngRaw, 64)
+	if err1 != nil || err2 != nil || lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return false, 0, 0
+	}
+	return true, lat, lng
+}
+
+func (h *ItemHandler) ListPublic(c echo.Context) error {
+	hasGeo, lat, lng := parseOptionalGeo(c.QueryParam("lat"), c.QueryParam("lng"))
+	radiusKm, _ := strconv.ParseFloat(strings.TrimSpace(c.QueryParam("radius_km")), 64)
+	page, _ := strconv.Atoi(strings.TrimSpace(c.QueryParam("page")))
+	limit, _ := strconv.Atoi(strings.TrimSpace(c.QueryParam("limit")))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 50 {
+		limit = 20
+	}
+
+	items, total, err := h.itemService.ListPublicItems(c.Request().Context(), service.PublicListInput{
+		Type:     c.QueryParam("type"),
+		Category: c.QueryParam("category"),
+		HasGeo:   hasGeo,
+		Lat:      lat,
+		Lng:      lng,
+		RadiusKm: radiusKm,
+		Page:     page,
+		Limit:    limit,
+	})
+	if err != nil {
+		return err
+	}
+
+	return OKMeta(c, map[string]any{"items": items}, map[string]any{
+		"page":  page,
+		"limit": limit,
+		"total": total,
+	})
+}
+
+func (h *ItemHandler) Search(c echo.Context) error {
+	maxBodyBytes := (h.maxUploadMB + 1) * 1024 * 1024
+	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, maxBodyBytes)
+	_ = c.Request().ParseMultipartForm(maxBodyBytes)
+
+	hasGeo, lat, lng := parseOptionalGeo(c.FormValue("lat"), c.FormValue("lng"))
+	radiusKm, _ := strconv.ParseFloat(strings.TrimSpace(c.FormValue("radius_km")), 64)
+
+	var imageBytes []byte
+	fileHeader, err := c.FormFile("image")
+	if err == nil && fileHeader != nil {
+		f, openErr := fileHeader.Open()
+		if openErr != nil {
+			return domain.ErrValidation("Gagal membaca foto pencarian", nil)
+		}
+		defer f.Close()
+		imageBytes, err = io.ReadAll(io.LimitReader(f, h.maxUploadMB*1024*1024+1))
+		if err != nil {
+			return domain.ErrValidation("Gagal membaca foto pencarian", nil)
+		}
+	}
+
+	items, err := h.itemService.SearchItems(c.Request().Context(), service.SearchItemsInput{
+		Query:      c.FormValue("query"),
+		ImageBytes: imageBytes,
+		Type:       c.FormValue("type"),
+		Category:   c.FormValue("category"),
+		HasGeo:     hasGeo,
+		Lat:        lat,
+		Lng:        lng,
+		RadiusKm:   radiusKm,
+	})
+	if err != nil {
+		return err
+	}
+
+	return OK(c, map[string]any{"items": items})
+}
+
+func (h *ItemHandler) Detail(c echo.Context) error {
+	viewer := appmw.CurrentUser(c)
+	detail, err := h.itemService.GetItemDetail(c.Request().Context(), c.Param("id"), viewer)
+	if err != nil {
+		return err
+	}
+	return OK(c, map[string]any{"item": detail})
+}
+
+func (h *ItemHandler) Matches(c echo.Context) error {
+	user := appmw.CurrentUser(c)
+	matches, err := h.itemService.GetLostItemMatches(c.Request().Context(), c.Param("id"), user.ID)
+	if err != nil {
+		return err
+	}
+	return OK(c, map[string]any{"items": matches})
+}
+
+func (h *ItemHandler) Flag(c echo.Context) error {
+	user := appmw.CurrentUser(c)
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return domain.ErrValidation("Format alasan pelaporan tidak valid", nil)
+	}
+	if err := h.itemService.FlagItem(c.Request().Context(), c.Param("id"), user.ID, req.Reason, c.RealIP()); err != nil {
+		return err
+	}
+	return OK(c, map[string]any{"ok": true})
+}
+

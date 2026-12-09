@@ -108,9 +108,15 @@ func main() {
 	publicUploads.Static("", cfg.StoragePublicDir)
 
 	itemCreateRateLimit := appmw.NewIPRateLimiter(appCtx, 5, 5)
+	itemSearchRateLimit := appmw.NewIPRateLimiter(appCtx, 20, 20)
 	itemsGroup := e.Group("/api/items")
+	itemsGroup.GET("", itemHandler.ListPublic)
+	itemsGroup.POST("/search", itemHandler.Search, itemSearchRateLimit)
 	itemsGroup.POST("", itemHandler.Create, authMW.RequireAuth, itemCreateRateLimit)
 	itemsGroup.GET("/me", itemHandler.ListMine, authMW.RequireAuth)
+	itemsGroup.GET("/:id", itemHandler.Detail)
+	itemsGroup.GET("/:id/matches", itemHandler.Matches, authMW.RequireAuth)
+	itemsGroup.POST("/:id/flag", itemHandler.Flag, authMW.RequireAuth)
 	itemsGroup.PATCH("/:id/status", itemHandler.UpdateStatus, authMW.RequireAuth)
 	itemsGroup.GET("/:id/original-image", itemHandler.OriginalImage, authMW.RequireAuth)
 
