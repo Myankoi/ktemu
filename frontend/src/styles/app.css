@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  /* Typography */
+  --font-display: "SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, "Figtree", sans-serif;
+  --font-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Figtree", sans-serif;
+
+  /* Surfaces & Frosted Material */
+  --color-bg-grouped: #F2F2F7;
+  --color-bg-card: #FFFFFF;
+  --color-bg-fill: #EFEFF4;
+  --color-frosted: rgba(255, 255, 255, 0.86);
+
+  /* Dark Scanner Surfaces (12A-12E) */
+  --color-dark-canvas: #121214;
+  --color-dark-card: #1C1C1E;
+  --color-dark-fill: #2C2C2E;
+
+  /* Labels & Hairline Separator */
+  --color-label-primary: #1C1C1E;
+  --color-label-secondary: #6C6C70;
+  --color-label-tertiary: #8E8E93;
+  --color-separator: rgba(60, 60, 67, 0.18);
+
+  /* Brand & Semantic Accents (Option A) */
+  --color-obsidian: #1C1C1E;
+  --color-obsidian-soft: #E5E5EA;
+  --color-jade: #0D9468;
+  --color-jade-ink: #0A7B56;
+  --color-jade-soft: #E6F6F0;
+  --color-lost: #F59E0B;
+  --color-lost-ink: #B45309;
+  --color-lost-soft: #FEF3C7;
+  --color-danger: #FF3B30;
+  --color-danger-ink: #C81E1E;
+  --color-danger-soft: #FFEBEA;
+  --color-switch-green: #34C759;
+
+  /* Radii */
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 24px;
+  --radius-badge: 8px;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-bg-grouped);
+    color: var(--color-label-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
