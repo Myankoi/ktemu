@@ -1,7 +1,8 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { MobileTabBar } from './components/ui/MobileTabBar'
-import { TemuMood } from './components/ui/TemuMood'
+import { ActivityPage } from './pages/ActivityPage'
 import { ExplorePage } from './pages/ExplorePage'
+import { HandoverSuccessPage } from './pages/HandoverSuccessPage'
 import { ItemDetailPage } from './pages/ItemDetailPage'
 import { LoginPage } from './pages/LoginPage'
 import { LostMatchesPage } from './pages/LostMatchesPage'
@@ -9,6 +10,7 @@ import { OnboardingPage } from './pages/OnboardingPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ReportPage } from './pages/ReportPage'
+import { ScannerPage } from './pages/ScannerPage'
 import { SearchPage } from './pages/SearchPage'
 
 function MainShell() {
@@ -27,24 +29,6 @@ function ExploreGate() {
   return <ExplorePage />
 }
 
-function ActivityPlaceholder() {
-  return (
-    <div className="flex min-h-[75dvh] flex-col items-center justify-center px-6 text-center">
-      <TemuMood mood="detective" size={84} className="mb-4" />
-      <h1
-        className="text-[20px] font-bold text-label-primary"
-        style={{ fontFamily: 'var(--font-display)' }}
-      >
-        Aktivitas &amp; Tiket QR
-      </h1>
-      <p className="mt-2 max-w-[280px] text-[14px] text-label-secondary">
-        Klaim masuk, verifikasi ciri rahasia, dan pemindai tiket QR akan aktif
-        di Slice 4.
-      </p>
-    </div>
-  )
-}
-
 export default function App() {
   return (
     <Routes>
@@ -54,11 +38,13 @@ export default function App() {
       <Route path="/report" element={<ReportPage />} />
       <Route path="/items/:id" element={<ItemDetailPage />} />
       <Route path="/items/:id/matches" element={<LostMatchesPage />} />
+      <Route path="/scan" element={<ScannerPage />} />
+      <Route path="/handover/success" element={<HandoverSuccessPage />} />
 
       <Route element={<MainShell />}>
         <Route index element={<ExploreGate />} />
         <Route path="/search" element={<SearchPage />} />
-        <Route path="/activity" element={<ActivityPlaceholder />} />
+        <Route path="/activity" element={<ActivityPage />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
 
