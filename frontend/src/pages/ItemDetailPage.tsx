@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ChevronLeft,
   Eye,
   Flag,
@@ -13,6 +14,7 @@ import { LocationPinPicker } from '../components/map/LocationPinPicker'
 import { Button } from '../components/ui/Button'
 import { TemuMood } from '../components/ui/TemuMood'
 import { useAuthMe } from '../features/auth/hooks'
+import { useSubmitClaim } from '../features/claims/hooks'
 import {
   useFlagItem,
   useItemDetail,
@@ -34,10 +36,10 @@ export function ItemDetailPage() {
   const { data, isLoading, isError } = useItemDetail(id)
   const updateStatus = useUpdateItemStatus()
   const flagMut = useFlagItem()
+  const submitClaimMut = useSubmitClaim()
 
   const [showOriginal, setShowOriginal] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
-  const [claimHint, setClaimHint] = useState<string | null>(null)
   const [flagOpen, setFlagOpen] = useState(false)
   const [flagReason, setFlagReason] = useState('')
   const [flagSuccess, setFlagSuccess] = useState(false)
@@ -75,6 +77,26 @@ export function ItemDetailPage() {
   const canViewOriginal = Boolean(item.my_claim_summary?.can_view_original_image)
   const attemptsUsed = item.my_claim_summary?.attempts_used ?? 0
   const attemptsLeft = Math.max(0, 2 - attemptsUsed)
+  const latestClaimStatus = item.my_claim_summary?.latest_claim_status
+  const allQuestionsAnswered =
+    (item.questions ?? []).length > 0 &&
+    (item.questions ?? []).every((q) => (answers[q.id] ?? '').trim().length >= 2)
+  const submitClaimErr =
+    submitClaimMut.error instanceof ApiError
+      ? submitClaimMut.error.message
+      : null
+
+  const handleSubmitClaim = () => {
+    if (!allQuestionsAnswered) return
+    submitClaimMut.mutate({
+      itemId: item.id,
+      answers: (item.questions ?? []).map((q) => ({
+        question_id: q.id,
+        answer_text: (answers[q.id] ?? '').trim(),
+      })),
+    })
+  }
+
   const heroSrc =
     showOriginal && canViewOriginal
       ? `/api/items/${item.id}/original-image`
@@ -353,6 +375,9 @@ export function ItemDetailPage() {
               <strong className="text-label-primary">{item.status}</strong>.
               Klaim masuk dari warga akan muncul di tab Aktivitas.
             </p>
+            <Button variant="positive" onClick={() => navigate('/activity')}>
+              Lihat Klaim Masuk
+            </Button>
             {item.status === 'open' || item.status === 'archived' ? (
               <Button
                 variant="neutral"
@@ -390,6 +415,102 @@ export function ItemDetailPage() {
               </Button>
             </div>
           </section>
+        ) : latestClaimStatus === 'pending' ? (
+          <section className="space-y-3">
+            <div className="rounded-card bg-bg-card p-4">
+              <div className="flex items-start gap-3.5">
+                <TemuMood mood="happy" size={52} className="shrink-0" />
+                <div>
+                  <h2 className="text-[16px] font-bold leading-snug text-label-primary">
+                    Klaim sedang ditinjau penemu
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-label-secondary">
+                    Jawabanmu sudah dikirim ke {item.reporter.name}. Kamu akan
+                    menerima tiket QR dan akses foto asli jika disetujui.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <span className="rounded-[8px] bg-lost-soft px-3 py-1.5 text-[12px] font-semibold text-lost-ink">
+                  Menunggu Review
+                </span>
+                <span className="tabular-nums rounded-[8px] bg-jade-soft px-3 py-1.5 text-[12px] font-semibold text-jade-ink">
+                  Sisa {attemptsLeft} kesempatan
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate('/activity')}
+              className="flex h-[50px] w-full items-center justify-center rounded-pill bg-jade-soft text-[15px] font-semibold text-jade-ink active:scale-[0.98]"
+            >
+              Pantau Status di Aktivitas
+            </button>
+          </section>
+        ) : latestClaimStatus === 'approved' ? (
+          <section className="space-y-3">
+            <div className="rounded-card bg-bg-card p-4">
+              <div className="flex items-start gap-3.5">
+                <TemuMood mood="ecstatic" size={52} className="shrink-0" />
+                <div>
+                  <h2 className="text-[16px] font-bold leading-snug text-label-primary">
+                    Klaim disetujui penemu!
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-label-secondary">
+                    Foto asli kini terbuka dan tiket QR serah terima 48 jam
+                    sudah siap di Ktemu Pass.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <Button variant="positive" onClick={() => navigate('/activity')}>
+              Buka Ktemu Pass (Tiket QR)
+            </Button>
+          </section>
+        ) : attemptsLeft === 0 ? (
+          <section className="space-y-3">
+            <div className="rounded-card bg-bg-card p-4">
+              <div className="inline-flex items-center gap-1.5 rounded-[8px] bg-danger-soft px-3 py-1 text-[12px] font-semibold text-danger-ink">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>Batas 2x percobaan klaim habis</span>
+              </div>
+              <div className="mt-3.5 flex items-start gap-3.5">
+                <TemuMood mood="shy" size={52} className="shrink-0" />
+                <div>
+                  <h2 className="text-[16px] font-bold leading-snug text-label-primary">
+                    Pengajuan klaim dikunci
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-label-secondary">
+                    Kedua jawabanmu tidak sesuai dengan catatan penemu. Demi
+                    keamanan pemilik asli, kamu tidak bisa mengirim klaim lagi
+                    pada barang ini.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <Button disabled>Klaim Terkunci (0 Kesempatan)</Button>
+            <button
+              type="button"
+              onClick={() => navigate('/report')}
+              className="flex h-[50px] w-full items-center justify-center rounded-pill bg-jade-soft text-[15px] font-semibold text-jade-ink active:scale-[0.98]"
+            >
+              Buat Laporan Kehilangan Sendiri
+            </button>
+          </section>
+        ) : item.status !== 'open' ? (
+          <section className="rounded-card bg-bg-card p-4 text-center">
+            <p className="text-[14px] font-semibold text-label-primary">
+              {item.status === 'returned'
+                ? 'Barang ini sudah kembali ke pemiliknya'
+                : 'Barang sedang dalam proses serah terima'}
+            </p>
+            <p className="mt-1 text-[13px] text-label-secondary">
+              Pengajuan klaim baru sementara ditutup.
+            </p>
+          </section>
         ) : (
           <section className="space-y-3">
             <div className="flex items-center justify-between px-0.5">
@@ -409,7 +530,6 @@ export function ItemDetailPage() {
                   </label>
                   <input
                     type="text"
-                    disabled={attemptsLeft === 0}
                     value={answers[q.id] ?? ''}
                     onChange={(e) =>
                       setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
@@ -426,19 +546,16 @@ export function ItemDetailPage() {
               klaim disetujui.
             </p>
 
-            {claimHint ? (
-              <div className="rounded-control bg-jade-soft px-4 py-3 text-[13px] font-medium text-jade-ink">
-                {claimHint}
+            {submitClaimErr ? (
+              <div className="rounded-control bg-danger-soft px-4 py-3 text-[13px] font-medium text-danger-ink">
+                {submitClaimErr}
               </div>
             ) : null}
 
             <Button
-              disabled={attemptsLeft === 0}
-              onClick={() =>
-                setClaimHint(
-                  'Pengiriman klaim & tiket QR akan aktif penuh di Slice 4 tepat setelah ini.',
-                )
-              }
+              disabled={!allQuestionsAnswered}
+              loading={submitClaimMut.isPending}
+              onClick={handleSubmitClaim}
             >
               Kirim Jawaban Klaim
             </Button>
