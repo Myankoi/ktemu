@@ -1,10 +1,10 @@
+import { Check, ChevronRight, Package, Shield, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../components/ui/Button'
 import { TemuMood } from '../components/ui/TemuMood'
 import { useAuthMe, useLogout, useUpdateMood } from '../features/auth/hooks'
 import { MOOD_OPTIONS, type TemuMoodName } from '../features/auth/types'
-import { Check, ChevronRight, Package, Shield, X } from 'lucide-react'
 import { useMyItems } from '../features/items/hooks'
 import type { Item } from '../features/items/types'
 
@@ -324,6 +324,12 @@ export function ProfilePage() {
                       {item.type === 'found' ? 'Temuan' : 'Hilang'},{' '}
                       {item.location_label}
                     </div>
+                    {item.type === 'lost' && item.status === 'open' ? (
+                      <div className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-jade-ink">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Cek kecocokan otomatis</span>
+                      </div>
+                    ) : null}
                   </div>
 
                   <span

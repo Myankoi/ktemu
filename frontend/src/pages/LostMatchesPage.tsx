@@ -52,6 +52,12 @@ export function LostMatchesPage() {
   }
 
   const matches = matchData?.items ?? []
+  const statusBadge =
+    lostItem.status === 'returned'
+      ? { label: 'Selesai', cls: 'bg-jade-soft text-jade-ink' }
+      : lostItem.status === 'archived'
+        ? { label: 'Diarsip', cls: 'bg-bg-fill text-label-secondary' }
+        : { label: 'Hilang', cls: 'bg-lost-soft text-lost-ink' }
 
   return (
     <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped px-4 pt-safe pb-10">
@@ -62,7 +68,7 @@ export function LostMatchesPage() {
           className="inline-flex items-center gap-0.5 text-[15px] font-medium text-jade-ink"
         >
           <ChevronLeft className="h-5 w-5" />
-          <span>Profil</span>
+          <span>Kembali</span>
         </button>
         <h1
           className="text-[17px] font-bold text-label-primary"
@@ -70,13 +76,17 @@ export function LostMatchesPage() {
         >
           Laporan Hilang
         </h1>
-        <button
-          type="button"
-          onClick={() => setManageOpen(true)}
-          className="text-[15px] font-semibold text-jade-ink"
-        >
-          Kelola
-        </button>
+        {lostItem.status !== 'returned' ? (
+          <button
+            type="button"
+            onClick={() => setManageOpen(true)}
+            className="text-[15px] font-semibold text-jade-ink"
+          >
+            Kelola
+          </button>
+        ) : (
+          <span className="w-12" />
+        )}
       </header>
 
       <div className="mt-2 space-y-4">
@@ -100,8 +110,10 @@ export function LostMatchesPage() {
               {lostItem.location_label}, {formatRelativeTime(lostItem.created_at)}
             </div>
           </div>
-          <span className="shrink-0 rounded-[8px] bg-lost-soft px-2.5 py-1 text-[12px] font-semibold text-lost-ink">
-            {lostItem.status === 'archived' ? 'Diarsip' : 'Hilang'}
+          <span
+            className={`shrink-0 rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${statusBadge.cls}`}
+          >
+            {statusBadge.label}
           </span>
         </section>
 
