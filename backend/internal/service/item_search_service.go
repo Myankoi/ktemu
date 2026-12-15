@@ -138,21 +138,29 @@ func (s *ItemService) SearchItems(ctx context.Context, in SearchItemsInput) ([]d
 		return nil, domain.ErrInternal("Gagal memproses pencarian visual, coba lagi sebentar")
 	}
 
-	queryVec := domain.FuseVectors(domain.L2Normalize(imgVec), domain.L2Normalize(txtVec), 0.5)
-	vecLiteral := domain.FormatVector(queryVec)
-	if vecLiteral == nil {
+	imgLiteral := domain.FormatVector(domain.L2Normalize(imgVec))
+	txtLiteral := domain.FormatVector(domain.L2Normalize(txtVec))
+	if imgLiteral == nil && txtLiteral == nil {
 		return nil, domain.ErrInternal("Vektor pencarian tidak valid")
 	}
 
+	minVisual := 0.12
+	if cat != "" {
+		minVisual = 0.0
+	}
+
 	results, err := s.repo.HybridSearch(ctx, repository.HybridSearchParams{
-		QueryVector: *vecLiteral,
-		Type:        itemType,
-		Category:    cat,
-		HasGeo:      in.HasGeo,
-		Lat:         in.Lat,
-		Lng:         in.Lng,
-		RadiusKm:    clampRadius(in.RadiusKm),
-		Limit:       20,
+		QueryImageVector: imgLiteral,
+		QueryTextVector:  txtLiteral,
+		QueryText:        query,
+		Type:             itemType,
+		Category:         cat,
+		HasGeo:           in.HasGeo,
+		Lat:              in.Lat,
+		Lng:              in.Lng,
+		RadiusKm:         clampRadius(in.RadiusKm),
+		MinVisualScore:   minVisual,
+		Limit:            20,
 	})
 	if err != nil {
 		return nil, domain.ErrInternal("Gagal mencari barang mirip")
@@ -178,28 +186,31 @@ func (s *ItemService) GetLostItemMatches(ctx context.Context, itemID, callerID s
 	if _, err := uuid.Parse(itemID); err != nil {
 		return nil, domain.ErrNotFound("Laporan kehilangan tidak ditemukan")
 	}
-	reporterID, itemType, vecText, lat, lng, err := s.repo.GetFusedVectorAndGeo(ctx, itemID)
+	mc, err := s.repo.GetItemMatchContext(ctx, itemID)
 	if err != nil {
 		return nil, domain.ErrInternal("Gagal memuat data pencocokan")
 	}
-	if reporterID == "" {
+	if mc == nil {
 		return nil, domain.ErrNotFound("Laporan kehilangan tidak ditemukan")
 	}
-	if reporterID != callerID {
+	if mc.ReporterID != callerID {
 		return nil, domain.ErrForbidden("Hanya pemilik laporan yang bisa melihat kecocokan otomatis")
 	}
-	if itemType != "lost" {
+	if mc.ItemType != "lost" {
 		return nil, domain.ErrValidation("Pencocokan otomatis hanya tersedia untuk laporan kehilangan", nil)
 	}
 
 	matches, err := s.repo.HybridSearch(ctx, repository.HybridSearchParams{
-		QueryVector: vecText,
-		Type:        "found",
-		HasGeo:      true,
-		Lat:         lat,
-		Lng:         lng,
-		RadiusKm:    25,
-		Limit:       10,
+		QueryImageVector: mc.ImageVector,
+		QueryTextVector:  mc.TextVector,
+		QueryText:        mc.Title + " " + mc.Description,
+		Type:             "found",
+		HasGeo:           true,
+		Lat:              mc.Lat,
+		Lng:              mc.Lng,
+		RadiusKm:         25,
+		MinVisualScore:   0.15,
+		Limit:            10,
 	})
 	if err != nil {
 		return nil, domain.ErrInternal("Gagal mencari kecocokan temuan")

@@ -23,14 +23,28 @@ type PublicListFilter struct {
 }
 
 type HybridSearchParams struct {
-	QueryVector string
-	Type        string
-	Category    string
-	HasGeo      bool
+	QueryImageVector *string
+	QueryTextVector  *string
+	QueryText        string
+	Type             string
+	Category         string
+	HasGeo           bool
+	Lat              float64
+	Lng              float64
+	RadiusKm         float64
+	MinVisualScore   float64
+	Limit            int
+}
+
+type ItemMatchContext struct {
+	ReporterID  string
+	ItemType    string
+	Title       string
+	Description string
+	ImageVector *string
+	TextVector  *string
 	Lat         float64
 	Lng         float64
-	RadiusKm    float64
-	Limit       int
 }
 
 const haversineExpr = `
@@ -123,10 +137,146 @@ func (r *ItemRepository) ListPublicItems(ctx context.Context, f PublicListFilter
 	return out, total, rows.Err()
 }
 
+var indonesianStopwords = map[string]struct{}{
+	"di": {}, "ke": {}, "yg": {}, "ya": {}, "ga": {}, "gk": {}, "no": {},
+	"dari": {}, "yang": {}, "dan": {}, "atau": {}, "ada": {}, "ini": {}, "itu": {},
+	"nya": {}, "dengan": {}, "untuk": {}, "pada": {}, "saat": {}, "saya": {}, "aku": {},
+	"milik": {}, "barang": {}, "hilang": {}, "temuan": {}, "ditemukan": {}, "tertinggal": {},
+	"jatuh": {}, "sekitar": {}, "dekat": {}, "deket": {}, "area": {}, "catatan": {},
+	"lokasi": {}, "warna": {}, "dalam": {}, "sore": {}, "pagi": {}, "siang": {},
+	"malam": {}, "hari": {}, "tadi": {}, "baru": {}, "saja": {}, "banget": {},
+}
+
+func extractSearchTokens(text string) []string {
+	lower := strings.ToLower(text)
+	var (
+		tokens []string
+		seen   = make(map[string]struct{})
+		buf    strings.Builder
+	)
+	flush := func() {
+		if buf.Len() == 0 {
+			return
+		}
+		tok := buf.String()
+		buf.Reset()
+		if len(tok) < 2 {
+			return
+		}
+		if _, stop := indonesianStopwords[tok]; stop {
+			return
+		}
+		if _, dup := seen[tok]; dup {
+			return
+		}
+		seen[tok] = struct{}{}
+		tokens = append(tokens, tok)
+	}
+	for i := 0; i < len(lower); i++ {
+		b := lower[i]
+		if (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') {
+			buf.WriteByte(b)
+		} else {
+			flush()
+		}
+	}
+	flush()
+	if len(tokens) > 8 {
+		tokens = tokens[:8]
+	}
+	return tokens
+}
+
+// HybridSearch combines calibrated SigLIP 2 visual/cross-modal similarity with
+// PostgreSQL word-boundary lexical matching (avoiding SigLIP's anisotropic
+// text-to-text cone where unrelated Indonesian phrases score 0.85+):
+//   - image <-> image (SigLIP 2): calibrated over [0.65, 0.95]
+//   - text  <-> image (SigLIP 2 cross-modal): calibrated over [0.065, 0.20]
+//   - text  <-> text (lexical word-prefix match on title & description)
 func (r *ItemRepository) HybridSearch(ctx context.Context, p HybridSearchParams) ([]domain.PublicItem, error) {
 	where := []string{"i.status = 'open'"}
-	args := []any{p.QueryVector}
-	argIdx := 2
+	args := make([]any, 0, 12)
+	argIdx := 1
+
+	tokens := extractSearchTokens(p.QueryText)
+	var lexExpr string
+	if len(tokens) > 0 {
+		tokP := fmt.Sprintf("$%d::text[]", argIdx)
+		args = append(args, tokens)
+		argIdx++
+		lexExpr = fmt.Sprintf(`(
+			SELECT COALESCE(AVG(
+				CASE
+					WHEN LOWER(i.title) ~ (CASE WHEN LENGTH(tok) <= 2 THEN '\m' || tok || '\M' ELSE '\m' || tok END) THEN 1.0
+					WHEN LOWER(i.description) ~ (CASE WHEN LENGTH(tok) <= 2 THEN '\m' || tok || '\M' ELSE '\m' || tok END) THEN 0.75
+					ELSE 0.0
+				END
+			), 0.0)
+			FROM UNNEST(%s) AS tok
+		)`, tokP)
+	}
+
+	var visualExpr string
+	switch {
+	case p.QueryImageVector != nil && lexExpr != "":
+		imgP := fmt.Sprintf("$%d::vector", argIdx)
+		args = append(args, *p.QueryImageVector)
+		argIdx++
+		visualExpr = fmt.Sprintf(`
+			COALESCE(
+				0.75 * CASE WHEN i.image_embedding IS NOT NULL
+					THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.image_embedding <=> %s)) - 0.65) / 0.30))
+					ELSE NULL END
+				+ 0.25 * %s,
+				0.55 * CASE WHEN i.text_embedding IS NOT NULL
+					THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.text_embedding <=> %s)) - 0.065) / 0.135))
+					ELSE NULL END
+				+ 0.45 * %s,
+				%s
+			)
+		`, imgP, lexExpr, imgP, lexExpr, lexExpr)
+	case p.QueryImageVector != nil:
+		imgP := fmt.Sprintf("$%d::vector", argIdx)
+		args = append(args, *p.QueryImageVector)
+		argIdx++
+		visualExpr = fmt.Sprintf(`
+			COALESCE(
+				CASE WHEN i.image_embedding IS NOT NULL
+					THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.image_embedding <=> %s)) - 0.65) / 0.30))
+					ELSE NULL END,
+				CASE WHEN i.text_embedding IS NOT NULL
+					THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.text_embedding <=> %s)) - 0.065) / 0.135))
+					ELSE NULL END,
+				0.0
+			)
+		`, imgP, imgP)
+	case p.QueryTextVector != nil && lexExpr != "":
+		txtP := fmt.Sprintf("$%d::vector", argIdx)
+		args = append(args, *p.QueryTextVector)
+		argIdx++
+		visualExpr = fmt.Sprintf(`
+			COALESCE(
+				0.55 * CASE WHEN i.image_embedding IS NOT NULL
+					THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.image_embedding <=> %s)) - 0.065) / 0.135))
+					ELSE NULL END
+				+ 0.45 * %s,
+				%s
+			)
+		`, txtP, lexExpr, lexExpr)
+	case p.QueryTextVector != nil:
+		txtP := fmt.Sprintf("$%d::vector", argIdx)
+		args = append(args, *p.QueryTextVector)
+		argIdx++
+		visualExpr = fmt.Sprintf(`
+			CASE WHEN i.image_embedding IS NOT NULL
+				THEN GREATEST(0.0, LEAST(1.0, ((1.0 - (i.image_embedding <=> %s)) - 0.065) / 0.135))
+				ELSE 0.0 END
+		`, txtP)
+	case lexExpr != "":
+		visualExpr = lexExpr
+	default:
+		return make([]domain.PublicItem, 0), nil
+	}
 
 	if p.Type != "" {
 		where = append(where, fmt.Sprintf("i.type = $%d", argIdx))
@@ -147,17 +297,18 @@ func (r *ItemRepository) HybridSearch(ctx context.Context, p HybridSearchParams)
 		distExpr = fmt.Sprintf(haversineExpr, latP, lngP, latP)
 		where = append(where, fmt.Sprintf("%s <= %s", distExpr, radP))
 		geoExpr = fmt.Sprintf("GREATEST(0.0, 1.0 - (distance_km / %s))", radP)
-		finalExpr = "0.65 * visual_score + 0.25 * geo_score + 0.10 * time_score"
+		finalExpr = "0.75 * visual_score + 0.17 * geo_score + 0.08 * time_score"
 		args = append(args, p.Lat, p.Lng, p.RadiusKm)
 		argIdx += 3
 	} else {
 		distExpr = "NULL::double precision"
 		geoExpr = "NULL::double precision"
-		finalExpr = "0.85 * visual_score + 0.15 * time_score"
+		finalExpr = "0.90 * visual_score + 0.10 * time_score"
 	}
 
-	limitP := fmt.Sprintf("$%d", argIdx)
-	args = append(args, p.Limit)
+	minVisP := fmt.Sprintf("$%d", argIdx)
+	limitP := fmt.Sprintf("$%d", argIdx+1)
+	args = append(args, p.MinVisualScore, p.Limit)
 
 	q := fmt.Sprintf(`
 		WITH candidates AS (
@@ -167,7 +318,7 @@ func (r *ItemRepository) HybridSearch(ctx context.Context, p HybridSearchParams)
 				i.is_blurred, i.image_public_path, i.flag_count, i.status,
 				i.created_at, i.updated_at,
 				u.id AS u_id, u.name AS u_name, u.avatar_mood AS u_mood,
-				GREATEST(0.0, LEAST(1.0, 1.0 - (i.fused_embedding <=> $1::vector))) AS visual_score,
+				(%s) AS visual_score,
 				EXP(-GREATEST(0.0, EXTRACT(EPOCH FROM (NOW() - i.created_at))) / (86400.0 * 14.0)) AS time_score,
 				%s AS distance_km
 			FROM items i
@@ -179,6 +330,7 @@ func (r *ItemRepository) HybridSearch(ctx context.Context, p HybridSearchParams)
 				*,
 				%s AS geo_score
 			FROM candidates
+			WHERE visual_score >= %s
 		)
 		SELECT
 			id, reporter_id, type, title, description, category,
@@ -191,7 +343,7 @@ func (r *ItemRepository) HybridSearch(ctx context.Context, p HybridSearchParams)
 		FROM scored
 		ORDER BY final_score DESC, created_at DESC
 		LIMIT %s
-	`, distExpr, strings.Join(where, " AND "), geoExpr, finalExpr, limitP)
+	`, visualExpr, distExpr, strings.Join(where, " AND "), geoExpr, minVisP, finalExpr, limitP)
 
 	rows, err := r.pool.Query(ctx, q, args...)
 	if err != nil {
@@ -288,7 +440,7 @@ func (r *ItemRepository) GetItemDetail(ctx context.Context, itemID string, viewe
 				COUNT(*) AS attempts_used,
 				(SELECT id FROM claims WHERE item_id = $1 AND claimant_id = $2 ORDER BY attempt_no DESC LIMIT 1),
 				(SELECT status FROM claims WHERE item_id = $1 AND claimant_id = $2 ORDER BY attempt_no DESC LIMIT 1),
-				EXISTS(SELECT 1 FROM claims WHERE item_id = $1 AND claimant_id = $2 AND status IN ('approved', 'completed'))
+				EXISTS(SELECT 1 FROM claims WHERE item_id = $1 AND claimant_id = $2 AND status = 'approved')
 			FROM claims
 			WHERE item_id = $1 AND claimant_id = $2
 		`
@@ -310,19 +462,24 @@ func (r *ItemRepository) GetItemDetail(ctx context.Context, itemID string, viewe
 	return &detail, nil
 }
 
-func (r *ItemRepository) GetFusedVectorAndGeo(ctx context.Context, itemID string) (string, string, string, float64, float64, error) {
+func (r *ItemRepository) GetItemMatchContext(ctx context.Context, itemID string) (*ItemMatchContext, error) {
 	const q = `
-		SELECT reporter_id, type, fused_embedding::text, latitude, longitude
+		SELECT reporter_id, type, title, description, image_embedding::text, text_embedding::text, latitude, longitude
 		FROM items
 		WHERE id = $1
 	`
-	var reporterID, itemType, vecText string
-	var lat, lng float64
-	err := r.pool.QueryRow(ctx, q, itemID).Scan(&reporterID, &itemType, &vecText, &lat, &lng)
+	var mc ItemMatchContext
+	err := r.pool.QueryRow(ctx, q, itemID).Scan(
+		&mc.ReporterID, &mc.ItemType, &mc.Title, &mc.Description,
+		&mc.ImageVector, &mc.TextVector, &mc.Lat, &mc.Lng,
+	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", "", 0, 0, nil
+		return nil, nil
 	}
-	return reporterID, itemType, vecText, lat, lng, err
+	if err != nil {
+		return nil, err
+	}
+	return &mc, nil
 }
 
 func (r *ItemRepository) FlagItemTx(ctx context.Context, itemID, actorID, reason, ip string) error {
