@@ -204,11 +204,11 @@ func (r *ItemRepository) UpdateStatus(ctx context.Context, itemID, reporterID, n
 	return &it, nil
 }
 
-func (r *ItemRepository) HasApprovedOrCompletedClaim(ctx context.Context, itemID, claimantID string) (bool, error) {
+func (r *ItemRepository) HasApprovedClaim(ctx context.Context, itemID, claimantID string) (bool, error) {
 	const q = `
 		SELECT EXISTS(
 			SELECT 1 FROM claims
-			WHERE item_id = $1 AND claimant_id = $2 AND status IN ('approved', 'completed')
+			WHERE item_id = $1 AND claimant_id = $2 AND status = 'approved'
 		)
 	`
 	var exists bool

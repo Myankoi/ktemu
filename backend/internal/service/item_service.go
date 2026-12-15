@@ -263,7 +263,7 @@ func (s *ItemService) ResolveAuthorizedOriginalImage(ctx context.Context, itemID
 
 	allowed := caller.Role == "admin" || item.ReporterID == caller.ID
 	if !allowed {
-		ok, err := s.repo.HasApprovedOrCompletedClaim(ctx, item.ID, caller.ID)
+		ok, err := s.repo.HasApprovedClaim(ctx, item.ID, caller.ID)
 		if err != nil {
 			return "", domain.ErrInternal("Gagal memeriksa hak akses foto")
 		}
