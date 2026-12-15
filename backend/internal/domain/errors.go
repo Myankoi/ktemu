@@ -54,6 +54,14 @@ func ErrConflict(code, message string) *AppError {
 	}
 }
 
+func ErrGone(code, message string) *AppError {
+	return &AppError{
+		HTTPStatus: http.StatusGone,
+		Code:       code,
+		Message:    message,
+	}
+}
+
 func ErrRateLimited(message string) *AppError {
 	return &AppError{
 		HTTPStatus: http.StatusTooManyRequests,

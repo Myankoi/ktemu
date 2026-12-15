@@ -50,6 +50,11 @@ func main() {
 	itemRepo := repository.NewItemRepository(pool)
 	itemService := service.NewItemService(itemRepo, imagePipeline, embedClient)
 	itemHandler := handler.NewItemHandler(itemService, cfg.MaxUploadMB)
+
+	claimRepo := repository.NewClaimRepository(pool)
+	claimService := service.NewClaimService(claimRepo, cfg.HandoverHMACSecret, time.Duration(cfg.HandoverTTLHours)*time.Hour)
+	claimService.StartAutoExpireWorker(appCtx, 5*time.Minute)
+	claimHandler := handler.NewClaimHandler(claimService)
 	
 	e := echo.New()
 	e.HideBanner = true
@@ -119,6 +124,20 @@ func main() {
 	itemsGroup.POST("/:id/flag", itemHandler.Flag, authMW.RequireAuth)
 	itemsGroup.PATCH("/:id/status", itemHandler.UpdateStatus, authMW.RequireAuth)
 	itemsGroup.GET("/:id/original-image", itemHandler.OriginalImage, authMW.RequireAuth)
+
+	claimSubmitRateLimit := appmw.NewIPRateLimiter(appCtx, 10, 10)
+	itemsGroup.POST("/:id/claims", claimHandler.SubmitClaim, authMW.RequireAuth, claimSubmitRateLimit)
+	itemsGroup.GET("/:id/claims", claimHandler.ListByItem, authMW.RequireAuth)
+
+	claimsGroup := e.Group("/api/claims", authMW.RequireAuth)
+	claimsGroup.GET("/me", claimHandler.ListMine)
+	claimsGroup.GET("/incoming", claimHandler.ListIncoming)
+	claimsGroup.POST("/:id/review", claimHandler.Review)
+	claimsGroup.POST("/:id/cancel", claimHandler.Cancel)
+	claimsGroup.GET("/:id/ticket", claimHandler.GetTicket)
+
+	handoverRateLimit := appmw.NewIPRateLimiter(appCtx, 5, 5)
+	e.POST("/api/handover/verify", claimHandler.VerifyHandover, authMW.RequireAuth, handoverRateLimit)
 
 	go func() {
 		addr := ":" + cfg.APIPort
