@@ -23,14 +23,12 @@ import {
   type ItemType,
 } from '../features/items/types'
 import { ApiError } from '../lib/api'
+import { useUserLocation } from '../lib/location'
 
 interface QuestionDraft {
   question_text: string
   expected_hint: string
 }
-
-const DEFAULT_LAT = -6.2008
-const DEFAULT_LNG = 106.8228
 
 function defaultLocalDateTime() {
   const now = new Date()
@@ -41,6 +39,7 @@ function defaultLocalDateTime() {
 export function ReportPage() {
   const { data: auth, isLoading: authLoading } = useAuthMe()
   const createItem = useCreateItem()
+  const userLoc = useUserLocation()
   const navigate = useNavigate()
 
   const [step, setStep] = useState<1 | 2>(1)
@@ -56,8 +55,8 @@ export function ReportPage() {
   const [isBlurred, setIsBlurred] = useState(false)
   const [categorySheetOpen, setCategorySheetOpen] = useState(false)
 
-  const [lat, setLat] = useState(DEFAULT_LAT)
-  const [lng, setLng] = useState(DEFAULT_LNG)
+  const [lat, setLat] = useState(() => Number(userLoc.lat.toFixed(6)))
+  const [lng, setLng] = useState(() => Number(userLoc.lng.toFixed(6)))
   const [locationLabel, setLocationLabel] = useState('')
   const [gpsStatus, setGpsStatus] = useState<string | null>(null)
   const [eventTimeLocal, setEventTimeLocal] = useState(defaultLocalDateTime)
@@ -69,6 +68,14 @@ export function ReportPage() {
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null)
   const galleryInputRef = useRef<HTMLInputElement | null>(null)
+  const pinTouchedRef = useRef(false)
+
+  useEffect(() => {
+    if (userLoc.isRealGPS && !pinTouchedRef.current) {
+      setLat(Number(userLoc.lat.toFixed(6)))
+      setLng(Number(userLoc.lng.toFixed(6)))
+    }
+  }, [userLoc.isRealGPS, userLoc.lat, userLoc.lng])
 
   useEffect(() => {
     return () => {
@@ -150,6 +157,7 @@ export function ReportPage() {
     setGpsStatus('Mengambil titik lokasi...')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        pinTouchedRef.current = true
         setLat(Number(pos.coords.latitude.toFixed(6)))
         setLng(Number(pos.coords.longitude.toFixed(6)))
         setGpsStatus('Titik GPS berhasil dipasang')
@@ -219,8 +227,12 @@ export function ReportPage() {
             : undefined,
       },
       {
-        onSuccess: () => {
-          navigate('/profile', { replace: true })
+        onSuccess: (res) => {
+          if (mode === 'lost') {
+            navigate(`/items/${res.item.id}/matches`, { replace: true })
+            return
+          }
+          navigate(`/items/${res.item.id}`, { replace: true })
         },
       },
     )
@@ -564,6 +576,7 @@ export function ReportPage() {
                 lng={lng}
                 mode={mode}
                 onChange={(newLat, newLng) => {
+                  pinTouchedRef.current = true
                   setLat(Number(newLat.toFixed(6)))
                   setLng(Number(newLng.toFixed(6)))
                 }}

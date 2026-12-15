@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ExploreMap } from '../components/map/ExploreMap'
 import { Button } from '../components/ui/Button'
@@ -21,26 +22,29 @@ import {
   type ItemCategory,
   type ItemType,
 } from '../features/items/types'
-import { useCallback, useEffect, useState } from 'react'
+import { useUserLocation } from '../lib/location'
 
 const RADIUS_OPTIONS = [2, 10, 25, 50]
-const DEFAULT_CENTER: [number, number] = [-6.2008, 106.8228]
 
 export function ExplorePage() {
   const { data: auth } = useAuthMe()
   const navigate = useNavigate()
+  const loc = useUserLocation()
 
-  const [userPos, setUserPos] = useState<[number, number]>(DEFAULT_CENTER)
-  const [focusPos, setFocusPos] = useState<[number, number]>(DEFAULT_CENTER)
-  const [areaName, setAreaName] = useState('Mencari lokasi...')
   const [radiusKm, setRadiusKm] = useState(10)
   const [typeFilter, setTypeFilter] = useState<'' | ItemType>('')
   const [categoryFilter, setCategoryFilter] = useState<'' | ItemCategory>('')
   const [withPhotoOnly, setWithPhotoOnly] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedCoords, setSelectedCoords] = useState<[number, number] | null>(
+    null,
+  )
   const [sheetMinimized, setSheetMinimized] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
-  
+
+  const userPos = loc.coords
+  const focusPos = selectedCoords ?? userPos
+
   const { data, isLoading } = usePublicItems({
     type: typeFilter,
     category: categoryFilter,
@@ -56,32 +60,11 @@ export function ExplorePage() {
 
   const foundCount = rawItems.filter((it) => it.type === 'found').length
 
-  const handleLocateMe = useCallback(() => {
-    if (!navigator.geolocation) {
-      setAreaName('Sudirman')
-      return
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords: [number, number] = [
-          pos.coords.latitude,
-          pos.coords.longitude,
-        ]
-        setUserPos(coords)
-        setFocusPos(coords)
-        setSelectedId(null)
-        setAreaName('Sekitarmu')
-      },
-      () => {
-        setAreaName('Sudirman')
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
-    )
-  }, [])
-  
-  useEffect(() => {
-    handleLocateMe()
-  }, [handleLocateMe])
+  const handleLocateMe = () => {
+    setSelectedId(null)
+    setSelectedCoords(null)
+    loc.refresh()
+  }
 
   return (
     <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-bg-grouped">
@@ -95,7 +78,7 @@ export function ExplorePage() {
           userMood={auth?.user.avatar_mood ?? 'radar'}
           onSelectItem={(item) => {
             setSelectedId(item.id)
-            setFocusPos([item.latitude, item.longitude])
+            setSelectedCoords([item.latitude, item.longitude])
             setSheetMinimized(false)
           }}
         />
@@ -109,7 +92,7 @@ export function ExplorePage() {
         >
           <MapPin className="h-4 w-4 text-jade" />
           <span className="tabular-nums">
-            {areaName}, {radiusKm} km
+            {loc.label}, {radiusKm} km
           </span>
         </button>
 
@@ -120,7 +103,7 @@ export function ExplorePage() {
             onClick={handleLocateMe}
             className="flex h-11 w-11 items-center justify-center text-jade active:bg-bg-fill"
           >
-            <Compass className="h-5 w-5" />
+            <Compass className={`h-5 w-5 ${loc.loading ? 'animate-spin' : ''}`} />
           </button>
           <button
             type="button"

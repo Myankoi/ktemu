@@ -16,11 +16,10 @@ import {
   formatDistance,
   type ItemCategory,
 } from '../features/items/types'
+import { useUserLocation } from '../lib/location'
 
 const RECENT_KEY = 'ktemu_recent_searches'
 const RADIUS_CYCLE = [2, 10, 25, 50]
-const DEFAULT_LAT = -6.2008
-const DEFAULT_LNG = 106.8228
 
 function loadRecents(): string[] {
   try {
@@ -34,6 +33,7 @@ function loadRecents(): string[] {
 
 export function SearchPage() {
   const navigate = useNavigate()
+  const loc = useUserLocation()
   const searchMut = useSearchItems()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -81,8 +81,8 @@ export function SearchPage() {
       image: nextImage,
       type: nextType,
       category: nextCat,
-      lat: DEFAULT_LAT,
-      lng: DEFAULT_LNG,
+      lat: loc.lat,
+      lng: loc.lng,
       radius_km: nextRadius,
     })
   }
@@ -112,6 +112,9 @@ export function SearchPage() {
   }
 
   const cycleRadius = () => {
+    if (!loc.isRealGPS) {
+      loc.refresh()
+    }
     const idx = RADIUS_CYCLE.indexOf(radiusKm)
     const next = RADIUS_CYCLE[(idx + 1) % RADIUS_CYCLE.length]
     setRadiusKm(next)
@@ -143,7 +146,9 @@ export function SearchPage() {
           className="inline-flex items-center gap-1.5 rounded-full bg-bg-card px-3.5 py-2 text-[13px] font-semibold text-label-primary active:scale-95 transition-transform"
         >
           <MapPin className="h-3.5 w-3.5 text-jade" />
-          <span className="tabular-nums">Jakarta, {radiusKm} km</span>
+          <span className="tabular-nums">
+            {loc.label}, {radiusKm} km
+          </span>
         </button>
       </header>
 
