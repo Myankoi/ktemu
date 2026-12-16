@@ -1,13 +1,16 @@
-include .env
+-include .env
 export
 
 GOOSE_BIN := $(shell go env GOPATH)/bin/goose
 MIGRATIONS_DIR := backend/migrations
 
-.PHONY: up down logs migrate migrate-rollback migrate-status migrate-create api web
+.PHONY: up dev-up down logs migrate migrate-rollback migrate-status migrate-create api web seed seed-docker
 
 up:
-	docker compose up -d
+	docker compose up -d --build
+
+dev-up:
+	docker compose up -d db embed-service
 
 down:
 	docker compose down
@@ -33,3 +36,9 @@ api:
 
 web:
 	cd frontend && npm run dev
+
+seed:
+	STORAGE_PRIVATE_DIR="$(CURDIR)/storage/private" STORAGE_PUBLIC_DIR="$(CURDIR)/storage/public_blur" sh -c 'cd backend && go run ./cmd/seed'
+
+seed-docker:
+	docker compose run --rm seeder
