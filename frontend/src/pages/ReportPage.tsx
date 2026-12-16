@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { LocationPinPicker } from '../components/map/LocationPinPicker'
 import { Button } from '../components/ui/Button'
 import { TemuMood } from '../components/ui/TemuMood'
@@ -24,6 +24,13 @@ import {
 } from '../features/items/types'
 import { ApiError } from '../lib/api'
 import { useUserLocation } from '../lib/location'
+
+interface RespondToLostContext {
+  id: string
+  title: string
+  category: ItemCategory
+  locationLabel: string
+}
 
 interface QuestionDraft {
   question_text: string
@@ -41,6 +48,10 @@ export function ReportPage() {
   const createItem = useCreateItem()
   const userLoc = useUserLocation()
   const navigate = useNavigate()
+  const location = useLocation()
+  const respondToLost = (
+    location.state as { respondToLost?: RespondToLostContext } | null
+  )?.respondToLost
 
   const [step, setStep] = useState<1 | 2>(1)
   const [mode, setMode] = useState<ItemType>('found')
@@ -50,9 +61,13 @@ export function ReportPage() {
   const [imageError, setImageError] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<ItemCategory | ''>('')
+  const [category, setCategory] = useState<ItemCategory | ''>(
+    () => respondToLost?.category ?? '',
+  )
   const [description, setDescription] = useState('')
-  const [isBlurred, setIsBlurred] = useState(false)
+  const [isBlurred, setIsBlurred] = useState(() =>
+    respondToLost ? isSensitiveCategory(respondToLost.category) : false,
+  )
   const [categorySheetOpen, setCategorySheetOpen] = useState(false)
 
   const [lat, setLat] = useState(() => Number(userLoc.lat.toFixed(6)))
@@ -327,6 +342,18 @@ export function ReportPage() {
               Saya Kehilangan
             </button>
           </div>
+
+          {respondToLost && mode === 'found' ? (
+            <div className="rounded-card bg-jade-soft px-4 py-3.5 text-[13px] leading-snug text-jade-ink">
+              <div className="font-bold">
+                Menanggapi laporan hilang: {respondToLost.title}
+              </div>
+              <p className="mt-0.5 opacity-90">
+                Kategori sudah diisi otomatis. Unggah foto barang di tanganmu
+                supaya pemilik langsung menerima pencocokan aman.
+              </p>
+            </div>
+          ) : null}
 
           {imageError ? (
             <div className="rounded-control bg-danger-soft px-4 py-3 text-[13px] font-medium text-danger-ink">
@@ -699,8 +726,9 @@ export function ReportPage() {
               <div className="flex items-center gap-3 rounded-card bg-jade-soft px-4 py-3.5">
                 <TemuMood mood="shy" size={40} className="shrink-0" />
                 <p className="text-[13px] leading-snug text-jade-ink">
-                  Kunci jawaban tidak pernah tampil ke publik. Hanya Anda yang
-                  menilai kecocokan jawaban pengklaim.
+                  {respondToLost
+                    ? 'Tanyakan detail khusus yang belum ditulis pada deskripsi laporan hilang agar tetap aman dari klaim tebak-tebakan.'
+                    : 'Kunci jawaban tidak pernah tampil ke publik. Hanya Anda yang menilai kecocokan jawaban pengklaim.'}
                 </p>
               </div>
             </>

@@ -257,7 +257,20 @@ export function ItemDetailPage() {
                   </p>
                 </div>
               </div>
-              <Button onClick={() => navigate('/report')}>
+              <Button
+                onClick={() =>
+                  navigate('/report', {
+                    state: {
+                      respondToLost: {
+                        id: item.id,
+                        title: item.title,
+                        category: item.category,
+                        locationLabel: item.location_label,
+                      },
+                    },
+                  })
+                }
+              >
                 Saya Menemukan Barang Ini
               </Button>
             </>
