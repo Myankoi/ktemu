@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { LocationPinPicker } from '../components/map/LocationPinPicker'
 import { Button } from '../components/ui/Button'
+import { DesktopTopNav } from '../components/ui/DesktopTopNav'
 import { TemuMood } from '../components/ui/TemuMood'
 import { useAuthMe } from '../features/auth/hooks'
 import { useSubmitClaim } from '../features/claims/hooks'
@@ -121,7 +122,9 @@ export function ItemDetailPage() {
 
   if (item.type === 'lost') {
     return (
-      <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped px-4 pt-safe pb-10">
+      <div className="min-h-dvh bg-bg-grouped">
+        <DesktopTopNav />
+        <div className="mx-auto max-w-md px-4 pt-safe pb-10 lg:max-w-2xl lg:py-8">
         <header className="flex h-14 items-center justify-between pt-2">
           <button
             type="button"
@@ -287,13 +290,16 @@ export function ItemDetailPage() {
             onSubmit={handleFlagSubmit}
           />
         ) : null}
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped pb-10">
-      <div className="relative h-64 w-full bg-bg-fill">
+    <div className="min-h-dvh bg-bg-grouped">
+      <DesktopTopNav />
+      <div className="mx-auto max-w-md pb-10 lg:max-w-3xl lg:px-6 lg:py-8">
+      <div className="relative h-64 w-full overflow-hidden bg-bg-fill lg:h-80 lg:rounded-[24px]">
         {heroSrc ? (
           <img
             src={heroSrc}
@@ -347,7 +353,7 @@ export function ItemDetailPage() {
         </div>
       </div>
 
-      <div className="relative -mt-5 rounded-t-sheet bg-bg-grouped px-4 pt-5 space-y-5">
+      <div className="relative -mt-5 rounded-t-sheet bg-bg-grouped px-4 pt-5 space-y-5 lg:mt-5 lg:rounded-none lg:px-0 lg:pt-0">
         {flagSuccess ? (
           <div className="rounded-control bg-jade-soft px-4 py-3 text-[13px] font-medium text-jade-ink">
             Laporan spam telah dikirim untuk ditinjau moderator.
@@ -586,6 +592,7 @@ export function ItemDetailPage() {
           onSubmit={handleFlagSubmit}
         />
       ) : null}
+      </div>
     </div>
   )
 }

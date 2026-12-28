@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Lock, Package, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Button } from '../components/ui/Button'
+import { DesktopTopNav } from '../components/ui/DesktopTopNav'
 import { TemuMood } from '../components/ui/TemuMood'
 import {
   useItemDetail,
@@ -60,7 +61,9 @@ export function LostMatchesPage() {
         : { label: 'Hilang', cls: 'bg-lost-soft text-lost-ink' }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped px-4 pt-safe pb-10">
+    <div className="min-h-dvh bg-bg-grouped">
+      <DesktopTopNav />
+      <div className="mx-auto max-w-md px-4 pt-safe pb-10 lg:max-w-3xl lg:py-8">
       <header className="flex h-14 items-center justify-between pt-2">
         <button
           type="button"
@@ -268,6 +271,7 @@ export function LostMatchesPage() {
           </div>
         </div>
       ) : null}
+      </div>
     </div>
   )
 }

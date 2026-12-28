@@ -17,7 +17,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+10px)]"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] lg:hidden"
     >
       <div className="flex items-center rounded-[22px] bg-bg-card/95 px-2 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-xl">
         <NavLink to="/" end className={tabClass}>

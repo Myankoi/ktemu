@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { LocationPinPicker } from '../components/map/LocationPinPicker'
 import { Button } from '../components/ui/Button'
+import { DesktopTopNav } from '../components/ui/DesktopTopNav'
 import { TemuMood } from '../components/ui/TemuMood'
 import { useAuthMe } from '../features/auth/hooks'
 import { useCreateItem } from '../features/items/hooks'
@@ -261,7 +262,9 @@ export function ReportPage() {
         : null
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped px-4 pt-safe pb-10">
+    <div className="min-h-dvh bg-bg-grouped">
+      <DesktopTopNav />
+      <div className="mx-auto max-w-md px-4 pt-safe pb-10 lg:max-w-2xl lg:py-8">
       <input
         ref={cameraInputRef}
         type="file"
@@ -888,6 +891,7 @@ export function ReportPage() {
           </div>
         </div>
       ) : null}
+      </div>
     </div>
   )
 }

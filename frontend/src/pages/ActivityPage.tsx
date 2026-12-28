@@ -73,7 +73,7 @@ export function ActivityPage() {
 
   if (!isAuthed) {
     return (
-      <div className="px-4 pt-6 pb-28">
+      <div className="mx-auto max-w-md px-4 pt-6 pb-28 lg:max-w-lg lg:py-12">
         <h1
           className="text-[28px] font-bold tracking-tight text-label-primary"
           style={{ fontFamily: 'var(--font-display)' }}
@@ -160,44 +160,45 @@ export function ActivityPage() {
     cancelMut.error instanceof ApiError ? cancelMut.error.message : null
 
   return (
-    <div className="px-4 pt-5 pb-28">
-      <header className="flex items-center justify-between gap-2">
-        <h1
-          className="text-[28px] font-bold tracking-tight text-label-primary"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          Aktivitas
-        </h1>
-
-        {tab === 'incoming' ? (
-          <button
-            type="button"
-            onClick={() => navigate('/scan')}
-            className="inline-flex items-center gap-1.5 rounded-pill bg-jade-soft px-3.5 py-2 text-[13px] font-semibold text-jade-ink active:scale-[0.98]"
+    <div className="mx-auto max-w-md px-4 pt-5 pb-28 lg:max-w-[1120px] lg:px-6 lg:py-8">
+      <div className="lg:flex lg:items-center lg:justify-between lg:gap-4">
+        <header className="flex items-center justify-between gap-2">
+          <h1
+            className="text-[28px] font-bold tracking-tight text-label-primary"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
-            <QrCode className="h-4 w-4" />
-            <span>Pindai QR</span>
-          </button>
-        ) : activeTicketCount > 0 ? (
-          <span className="rounded-pill bg-jade-soft px-3 py-1.5 text-[12px] font-semibold text-jade-ink">
-            {activeTicketCount} Tiket Aktif
-          </span>
-        ) : pendingMyCount > 0 ? (
-          <span className="rounded-pill bg-lost-soft px-3 py-1.5 text-[12px] font-semibold text-lost-ink">
-            {pendingMyCount} Menunggu
-          </span>
-        ) : expiredMyCount > 0 ? (
-          <span className="rounded-pill bg-bg-fill px-3 py-1.5 text-[12px] font-semibold text-label-secondary">
-            Kedaluwarsa
-          </span>
-        ) : openLostItems.length > 0 ? (
-          <span className="rounded-pill bg-lost-soft px-3 py-1.5 text-[12px] font-semibold text-lost-ink">
-            {openLostItems.length} Laporan Hilang
-          </span>
-        ) : null}
-      </header>
+            Aktivitas
+          </h1>
 
-      <div className="mt-4 grid grid-cols-2 rounded-[12px] bg-bg-fill p-1">
+          {tab === 'incoming' ? (
+            <button
+              type="button"
+              onClick={() => navigate('/scan')}
+              className="inline-flex items-center gap-1.5 rounded-pill bg-jade-soft px-3.5 py-2 text-[13px] font-semibold text-jade-ink active:scale-[0.98]"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Pindai QR</span>
+            </button>
+          ) : activeTicketCount > 0 ? (
+            <span className="rounded-pill bg-jade-soft px-3 py-1.5 text-[12px] font-semibold text-jade-ink">
+              {activeTicketCount} Tiket Aktif
+            </span>
+          ) : pendingMyCount > 0 ? (
+            <span className="rounded-pill bg-lost-soft px-3 py-1.5 text-[12px] font-semibold text-lost-ink">
+              {pendingMyCount} Menunggu
+            </span>
+          ) : expiredMyCount > 0 ? (
+            <span className="rounded-pill bg-bg-fill px-3 py-1.5 text-[12px] font-semibold text-label-secondary">
+              Kedaluwarsa
+            </span>
+          ) : openLostItems.length > 0 ? (
+            <span className="rounded-pill bg-lost-soft px-3 py-1.5 text-[12px] font-semibold text-lost-ink">
+              {openLostItems.length} Laporan Hilang
+            </span>
+          ) : null}
+        </header>
+
+        <div className="mt-4 grid grid-cols-2 rounded-[12px] bg-bg-fill p-1 lg:mt-0 lg:w-[320px]">
         <button
           type="button"
           onClick={() => setTab('mine')}
@@ -223,6 +224,7 @@ export function ActivityPage() {
             : 'Klaim Masuk'}
         </button>
       </div>
+      </div>
 
       {toast ? (
         <div className="mt-3 rounded-control bg-obsidian px-4 py-2.5 text-center text-[13px] font-medium text-white">
@@ -230,7 +232,7 @@ export function ActivityPage() {
         </div>
       ) : null}
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 space-y-4 lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
         {tab === 'mine' ? (
           <>
             {openLostItems.length > 0 ? (

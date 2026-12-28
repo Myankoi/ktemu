@@ -57,7 +57,7 @@ export function ProfilePage() {
 
   if (!auth) {
     return (
-      <div className="space-y-4 px-4 pt-5 pb-28">
+      <div className="mx-auto max-w-md space-y-4 px-4 pt-5 pb-28 lg:max-w-lg lg:py-12">
         <h1
           className="text-[28px] font-bold tracking-tight text-label-primary"
           style={{ fontFamily: 'var(--font-display)' }}
@@ -134,7 +134,7 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="space-y-5 px-4 pt-5 pb-32">
+      <div className="mx-auto max-w-md space-y-5 px-4 pt-5 pb-32 lg:max-w-[1120px] lg:px-6 lg:py-8">
       <header className="flex items-center justify-between">
         <h1
           className="text-[28px] font-bold tracking-tight text-label-primary"
@@ -143,12 +143,19 @@ export function ProfilePage() {
           Profil
         </h1>
         {user.role === 'admin' ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-jade-soft px-3 py-1.5 text-[13px] font-semibold text-jade-ink">
+          <button
+            type="button"
+            onClick={() => navigate('/admin')}
+            className="inline-flex items-center gap-1.5 rounded-full bg-jade-soft px-3.5 py-1.5 text-[13px] font-semibold text-jade-ink active:scale-95 transition-transform"
+          >
             <Shield className="h-4 w-4" />
             <span>Panel Admin</span>
-          </span>
+          </button>
         ) : null}
       </header>
+
+      <div className="space-y-5 lg:grid lg:grid-cols-[360px_1fr] lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-5">
 
       <section className="rounded-card bg-bg-card p-4">
         <div className="flex items-center gap-3.5 pb-4">
@@ -210,7 +217,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section>
+      <section className="lg:hidden">
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-label-secondary">
             MOOD SAYA DI PETA
@@ -348,10 +355,67 @@ export function ProfilePage() {
       <button
         type="button"
         onClick={() => setLogoutModalOpen(true)}
-        className="flex h-12 w-full items-center justify-center rounded-card bg-bg-card text-[15px] font-semibold text-danger-ink active:opacity-80"
+        className="flex h-12 w-full items-center justify-center rounded-card bg-bg-card text-[15px] font-semibold text-danger-ink active:opacity-80 lg:bg-danger-soft"
       >
         Keluar dari Akun
       </button>
+      </div>
+
+      <section className="hidden rounded-[22px] bg-bg-card p-6 lg:block">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2
+              className="text-[20px] font-bold text-label-primary"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Mood Saya di Peta
+            </h2>
+            <p className="mt-1 text-[13px] text-label-secondary">
+              Pilih ekspresi karakter Temu yang tampil pada pin lokasi Anda di peta.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-pill bg-jade-soft px-3 py-1 text-[12px] font-semibold text-jade-ink">
+            Aktif: {currentMoodMeta.label}
+          </span>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 gap-3.5">
+          {MOOD_OPTIONS.map((option) => {
+            const active = option.value === user.avatar_mood
+            return (
+              <button
+                key={option.value}
+                type="button"
+                disabled={updateMood.isPending}
+                onClick={() => commitMood(option.value)}
+                className={[
+                  'flex flex-col items-center rounded-[16px] px-3 py-5 text-center transition-all hover:opacity-95 active:scale-[0.98]',
+                  active ? 'bg-jade-soft' : 'bg-bg-grouped',
+                ].join(' ')}
+              >
+                <TemuMood mood={option.value} size={52} />
+                <span
+                  className={[
+                    'mt-2 text-[14px] font-semibold',
+                    active ? 'text-jade-ink' : 'text-label-primary',
+                  ].join(' ')}
+                >
+                  {option.label}
+                </span>
+                <span
+                  className={[
+                    'mt-0.5 text-[11px]',
+                    active ? 'text-jade-ink/80' : 'text-label-secondary',
+                  ].join(' ')}
+                >
+                  {option.caption}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      </div>
 
       {toastLabel ? (
         <div className="fixed inset-x-0 bottom-[86px] z-30 mx-auto max-w-md px-4">

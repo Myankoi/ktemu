@@ -124,7 +124,7 @@ export function SearchPage() {
   const results = searchMut.data?.items ?? []
 
   return (
-    <div className="space-y-4 px-4 pt-5 pb-32">
+    <div className="mx-auto max-w-md space-y-4 px-4 pt-5 pb-32 lg:max-w-[1120px] lg:px-6 lg:py-8">
       <input
         ref={fileInputRef}
         type="file"

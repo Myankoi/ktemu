@@ -4,7 +4,9 @@ import {
   Compass,
   Lock,
   MapPin,
+  Plus,
   Search,
+  Shield,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
@@ -59,6 +61,10 @@ export function ExplorePage() {
     : rawItems
 
   const foundCount = rawItems.filter((it) => it.type === 'found').length
+  const selectedItem = items.find((it) => it.id === selectedId) ?? null
+  const activityBadge =
+    (auth?.stats.incoming_pending_count ?? 0) +
+    (auth?.stats.active_claims_count ?? 0)
 
   const handleLocateMe = () => {
     setSelectedId(null)
@@ -67,12 +73,18 @@ export function ExplorePage() {
   }
 
   return (
-    <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-bg-grouped">
+    <div className="relative mx-auto h-dvh w-full max-w-md overflow-hidden bg-bg-grouped lg:max-w-none">
       <div className="absolute inset-0 z-0 isolate">
         <ExploreMap
           userPos={userPos}
           focusPos={focusPos}
-          bottomOffsetPx={sheetMinimized ? 60 : Math.round(window.innerHeight * 0.24)}
+          bottomOffsetPx={
+            typeof window !== 'undefined' && window.innerWidth >= 1024
+              ? 0
+              : sheetMinimized
+                ? 60
+                : Math.round(window.innerHeight * 0.24)
+          }
           items={items}
           selectedId={selectedId}
           userMood={auth?.user.avatar_mood ?? 'radar'}
@@ -84,7 +96,7 @@ export function ExplorePage() {
         />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+14px)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+14px)] lg:left-[420px] lg:pt-5 lg:pr-5">
         <button
           type="button"
           onClick={() => setFilterOpen(true)}
@@ -96,42 +108,94 @@ export function ExplorePage() {
           </span>
         </button>
 
-        <div className="pointer-events-auto flex flex-col overflow-hidden rounded-[14px] bg-frosted shadow-[0_6px_20px_rgba(0,0,0,0.10)] backdrop-blur-xl divide-y-[0.5px] divide-separator">
-          <button
-            type="button"
-            aria-label="Pusatkan ke lokasi saya"
-            onClick={handleLocateMe}
-            className="flex h-11 w-11 items-center justify-center text-jade active:bg-bg-fill"
-          >
-            <Compass className={`h-5 w-5 ${loc.loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            aria-label="Filter peta"
-            onClick={() => setFilterOpen(true)}
-            className="flex h-11 w-11 items-center justify-center text-label-primary active:bg-bg-fill"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
+        <div className="pointer-events-auto flex items-start gap-2.5">
+          <div className="hidden items-center gap-2 rounded-pill bg-frosted px-3.5 py-2 shadow-[0_6px_20px_rgba(0,0,0,0.10)] backdrop-blur-xl lg:flex">
+            {auth?.user.role === 'admin' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin')}
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-jade-ink hover:opacity-80"
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  <span>Admin</span>
+                </button>
+                <span className="h-4 w-[1px] bg-separator" />
+              </>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => navigate('/activity')}
+              className="text-[13px] font-semibold text-jade-ink hover:opacity-80"
+            >
+              {activityBadge > 0 ? `Aktivitas (${activityBadge})` : 'Aktivitas'}
+            </button>
+            <span className="h-4 w-[1px] bg-separator" />
+            <button
+              type="button"
+              onClick={() => navigate(auth ? '/profile' : '/login')}
+              className="inline-flex items-center gap-2 text-[13px] font-semibold text-label-primary hover:opacity-80"
+            >
+              <span>{auth ? auth.user.name : 'Masuk'}</span>
+              {auth ? <TemuMood mood={auth.user.avatar_mood} size={24} /> : null}
+            </button>
+          </div>
+
+          <div className="flex flex-col overflow-hidden rounded-[14px] bg-frosted shadow-[0_6px_20px_rgba(0,0,0,0.10)] backdrop-blur-xl divide-y-[0.5px] divide-separator">
+            <button
+              type="button"
+              aria-label="Pusatkan ke lokasi saya"
+              onClick={handleLocateMe}
+              className="flex h-11 w-11 items-center justify-center text-jade active:bg-bg-fill"
+            >
+              <Compass className={`h-5 w-5 ${loc.loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              aria-label="Filter peta"
+              onClick={() => setFilterOpen(true)}
+              className="flex h-11 w-11 items-center justify-center text-label-primary active:bg-bg-fill"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       <section
         className={[
           'absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-sheet bg-bg-grouped/95 shadow-[0_-8px_32px_rgba(0,0,0,0.10)] backdrop-blur-xl transition-all duration-300',
-          sheetMinimized ? 'h-[195px]' : 'h-[56dvh]',
+          'lg:inset-y-4 lg:left-4 lg:right-auto lg:w-[392px] lg:rounded-[24px] lg:shadow-[0_12px_36px_rgba(0,0,0,0.12)]',
+          sheetMinimized ? 'h-[195px] lg:h-auto' : 'h-[56dvh] lg:h-auto',
         ].join(' ')}
       >
         <button
           type="button"
           aria-label="Ubah tinggi panel"
           onClick={() => setSheetMinimized((v) => !v)}
-          className="flex w-full justify-center pt-2.5 pb-2"
+          className="flex w-full justify-center pt-2.5 pb-2 lg:hidden"
         >
           <span className="h-1 w-10 rounded-full bg-obsidian-soft" />
         </button>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-28">
+        <div className="hidden items-center justify-between px-4 pt-4 pb-3 lg:flex">
+          <span
+            className="text-[22px] font-bold tracking-tight text-label-primary"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            ktemu
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate('/report')}
+            className="inline-flex items-center gap-1.5 rounded-pill bg-obsidian px-3.5 py-2 text-[13px] font-semibold text-white hover:opacity-90 active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Lapor Barang</span>
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 pb-28 lg:pb-5">
           <div className="mb-3 flex items-center gap-2 rounded-[14px] bg-bg-card px-3.5 py-2.5">
             <button
               type="button"
@@ -294,8 +358,67 @@ export function ExplorePage() {
               })}
             </div>
           )}
+
+          <div className="mt-4 hidden items-center gap-3 rounded-card bg-bg-card p-3.5 lg:flex">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-jade-soft text-jade-ink">
+              <Search className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-bold text-label-primary">
+                Belum menemukan yang cocok?
+              </div>
+              <p className="text-[12px] leading-snug text-label-secondary">
+                Buat laporan hilang agar sistem mencocokkan temuan baru otomatis.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
+
+      {selectedItem ? (
+        <div className="pointer-events-auto fixed bottom-6 left-[440px] right-24 z-30 hidden justify-center lg:flex">
+          <div className="flex w-full max-w-[460px] items-center gap-3.5 rounded-[20px] bg-bg-card p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.14)]">
+            {selectedItem.image_public_url ? (
+              <img
+                src={selectedItem.image_public_url}
+                alt={selectedItem.title}
+                className="h-16 w-16 shrink-0 rounded-[12px] bg-bg-fill object-cover"
+              />
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <span
+                className={`inline-block rounded-[8px] px-2.5 py-0.5 text-[11px] font-semibold ${
+                  selectedItem.type === 'found'
+                    ? 'bg-jade-soft text-jade-ink'
+                    : 'bg-lost-soft text-lost-ink'
+                }`}
+              >
+                {selectedItem.type === 'found'
+                  ? selectedItem.is_blurred
+                    ? 'Temuan, Foto Disamarkan'
+                    : 'Temuan'
+                  : 'Laporan Hilang'}
+              </span>
+              <div className="mt-1 truncate text-[15px] font-bold text-label-primary">
+                {selectedItem.title}
+              </div>
+              <div className="truncate text-[12px] text-label-secondary">
+                {selectedItem.location_label}
+                {formatDistance(selectedItem.distance_km)
+                  ? `, ${formatDistance(selectedItem.distance_km)}`
+                  : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/items/${selectedItem.id}`)}
+              className="shrink-0 rounded-pill bg-obsidian px-4 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
+            >
+              {selectedItem.type === 'found' ? 'Klaim' : 'Lihat'}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {filterOpen ? (
         <div
