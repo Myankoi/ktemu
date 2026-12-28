@@ -55,6 +55,10 @@ func main() {
 	claimService := service.NewClaimService(claimRepo, cfg.HandoverHMACSecret, time.Duration(cfg.HandoverTTLHours)*time.Hour)
 	claimService.StartAutoExpireWorker(appCtx, 5*time.Minute)
 	claimHandler := handler.NewClaimHandler(claimService)
+
+	adminRepo := repository.NewAdminRepository(pool)
+	adminService := service.NewAdminService(adminRepo)
+	adminHandler := handler.NewAdminHandler(adminService)
 	
 	e := echo.New()
 	e.HideBanner = true
@@ -138,6 +142,17 @@ func main() {
 
 	handoverRateLimit := appmw.NewIPRateLimiter(appCtx, 5, 5)
 	e.POST("/api/handover/verify", claimHandler.VerifyHandover, authMW.RequireAuth, handoverRateLimit)
+
+	adminGroup := e.Group("/api/admin", authMW.RequireAdmin)
+	adminGroup.GET("/stats", adminHandler.GetStats)
+	adminGroup.GET("/items", adminHandler.ListItems)
+	adminGroup.PATCH("/items/:id/archive", adminHandler.ArchiveItem)
+	adminGroup.PATCH("/items/:id/restore", adminHandler.RestoreItem)
+	adminGroup.PATCH("/items/:id/dismiss-flags", adminHandler.DismissFlags)
+	adminGroup.GET("/users", adminHandler.ListUsers)
+	adminGroup.PATCH("/users/:id/status", adminHandler.UpdateUserStatus)
+	adminGroup.GET("/audit-logs", adminHandler.ListAuditLogs)
+	adminGroup.GET("/audit-logs/export.csv", adminHandler.ExportAuditCSV)
 
 	go func() {
 		addr := ":" + cfg.APIPort
