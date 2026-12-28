@@ -1,0 +1,30 @@
+services:
+  api:
+    environment:
+      APP_ENV: production
+      CORS_ALLOWED_ORIGIN: https://${DOMAIN:-ktemu.app}
+    ports: !reset []
+
+  web:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: ktemu-caddy
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-ktemu.app}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
