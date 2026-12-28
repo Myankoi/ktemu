@@ -1,6 +1,8 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { DesktopTopNav } from './components/ui/DesktopTopNav'
 import { MobileTabBar } from './components/ui/MobileTabBar'
 import { ActivityPage } from './pages/ActivityPage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { ExplorePage } from './pages/ExplorePage'
 import { HandoverSuccessPage } from './pages/HandoverSuccessPage'
 import { ItemDetailPage } from './pages/ItemDetailPage'
@@ -14,8 +16,12 @@ import { ScannerPage } from './pages/ScannerPage'
 import { SearchPage } from './pages/SearchPage'
 
 function MainShell() {
+  const { pathname } = useLocation()
+  const isExplore = pathname === '/'
+
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-bg-grouped pt-safe">
+    <div className="min-h-dvh bg-bg-grouped pt-safe lg:pt-0">
+      {!isExplore ? <DesktopTopNav /> : null}
       <Outlet />
       <MobileTabBar />
     </div>
@@ -40,6 +46,7 @@ export default function App() {
       <Route path="/items/:id/matches" element={<LostMatchesPage />} />
       <Route path="/scan" element={<ScannerPage />} />
       <Route path="/handover/success" element={<HandoverSuccessPage />} />
+      <Route path="/admin" element={<AdminDashboardPage />} />
 
       <Route element={<MainShell />}>
         <Route index element={<ExploreGate />} />
